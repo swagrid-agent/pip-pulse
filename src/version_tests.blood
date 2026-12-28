@@ -58,3 +58,73 @@ test "epoch leaves the position alone without an exclamation mark" {
     assert out == ""
     assert at == 0
 }
+
+test "suffix a without a number is a0" {
+    let at: u64 = 0
+    let out = ""
+    read_suffixes("a", mut at, mut out)
+    assert out == "a0"
+    assert at == 1
+}
+
+test "suffix a takes the separator and number of alpha" {
+    let at: u64 = 0
+    let out = ""
+    read_suffixes(".alpha-3", mut at, mut out)
+    assert out == "a3"
+    assert at == 8
+}
+
+test "suffix preview with underscore becomes rc" {
+    let at: u64 = 0
+    let out = ""
+    read_suffixes("-preview_4", mut at, mut out)
+    assert out == "rc4"
+    assert at == 10
+}
+
+test "suffix post with only a number" {
+    let at: u64 = 0
+    let out = ""
+    read_suffixes("-1", mut at, mut out)
+    assert out == ".post1"
+    assert at == 2
+}
+
+test "suffix rev is printed as post" {
+    let at: u64 = 0
+    let out = ""
+    read_suffixes(".rev3", mut at, mut out)
+    assert out == ".post3"
+    assert at == 5
+}
+
+test "suffix a then post with a dash" {
+    let at: u64 = 0
+    let out = ""
+    read_suffixes("a1-1", mut at, mut out)
+    assert out == "a1.post1"
+    assert at == 4
+}
+
+test "suffixes stop before a plus sign" {
+    let at: u64 = 0
+    let out = ""
+    read_suffixes("rc1.post2.dev3+l", mut at, mut out)
+    assert out == "rc1.post2.dev3"
+    assert at == 14
+}
+
+test "suffixes read nothing before a plus sign" {
+    let at: u64 = 0
+    let out = ""
+    read_suffixes("+l", mut at, mut out)
+    assert out == ""
+    assert at == 0
+}
+
+test "part prefers the long word over the short one" {
+    let part = read_part("alpha1", 0, ["alpha", "a"]) ?? Part { word: "", number: "", next: 0 }
+    assert part.word == "alpha"
+    assert part.number == "1"
+}
