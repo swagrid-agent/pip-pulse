@@ -1,9 +1,43 @@
 namespace pip_pulse
 
-pub fn run(args: [str], _settings: Settings) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
-    if parse_args(args) is .None {
+fn wants_place(format: Format) -> bool {
+    format != Format.Freeze
+}
+
+fn render_format(format: Format, packages: [Package]) -> str {
+    if format == Format.Freeze { return freeze_text(packages) }
+    if format == Format.Json { return json_text(packages) }
+    columns_text(packages)
+}
+
+fn write_failure_line() -> str {
+    "pip-pulse: cannot write to standard output"
+}
+
+fn print_report(format: Format, settings: Settings) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Refusal } {
+    let folders = search_paths(settings)?
+    let scan = scan_all(folders, wants_place(format))?
+    for warning in scan.warnings {
+        std.sys.Stdio.eprintln(warning)
+    }
+    let text = render_format(format, scan.packages)
+    try { std.sys.Stdio.write_out(text)?; 0 } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln(write_failure_line())
+            1
+        }
+    }
+}
+
+pub fn run(args: [str], settings: Settings) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let .Some(format) = parse_args(args) else {
         std.sys.Stdio.eprintln(usage())
         return 2
     }
-    0
+    try { print_report(format, settings)? } catch {
+        Refusal { why } => {
+            std.sys.Stdio.eprintln("pip-pulse: $why")
+            2
+        }
+    }
 }

@@ -2,6 +2,7 @@ namespace pip_pulse
 
 test "run with no argument returns 0" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        make_python("/usr/bin")?
         assert run([], Settings {}) == 0
         assert std.sys.Stdio.Capture.stdout_text()? == ""
         assert std.sys.Stdio.Capture.stderr_text()? == ""
@@ -14,4 +15,39 @@ test "run refuses an unknown argument with status 2 and the usage text" {
         assert std.sys.Stdio.Capture.stdout_text()? == ""
         assert std.sys.Stdio.Capture.stderr_text()? == "usage: pip-pulse [--format=columns|--format=freeze|--format=json]\nPrints the installed Python packages. It takes no other arguments.\n"
     }
+}
+
+test "run prints the freeze lines and the warnings of the python path" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        make_python("/usr/bin")?
+        std.sys.Fs.make_dir_all("/p/b-1.dist-info")?
+        std.sys.write_text("/p/b-1.dist-info/METADATA", "Name: b\nVersion: 1\n")?
+        std.sys.Fs.make_dir_all("/p/empty-1.dist-info")?
+        assert run(["--format=freeze"], Settings { python_path: "/p" }) == 0
+        assert std.sys.Stdio.Capture.stdout_text()? == "b==1\n"
+        assert std.sys.Stdio.Capture.stderr_text()? == "WARNING: Skipping /p/empty-1.dist-info due to invalid metadata entry 'name'\n"
+    }
+}
+
+test "run without any files refuses with the python version reason and status 2" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        assert run([], Settings {}) == 2
+        assert std.sys.Stdio.Capture.stdout_text()? == ""
+        assert std.sys.Stdio.Capture.stderr_text()? == "pip-pulse: cannot tell the Python version from /usr/bin/python3\n"
+    }
+}
+
+test "run gives status 1 when the standard output cannot be written" {
+    provide { std.sys.MemFs } {
+        make_python("/usr/bin")?
+        std.sys.Fs.make_dir_all("/p/b-1.dist-info")?
+        std.sys.write_text("/p/b-1.dist-info/METADATA", "Name: b\nVersion: 1\n")?
+        provide { std.sys.Stdio.Full } {
+            assert run(["--format=freeze"], Settings { python_path: "/p" }) == 1
+        }
+    }
+}
+
+test "the write failure line names standard output" {
+    assert write_failure_line() == "pip-pulse: cannot write to standard output"
 }
