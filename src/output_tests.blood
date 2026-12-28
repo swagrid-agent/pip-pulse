@@ -1,0 +1,19 @@
+namespace pip_pulse
+
+test "freeze writes one name and version line per package" {
+    let packages = [Package { key: "a-b", name: "A_b", version: "1.0", place: "/x" }, Package { key: "c", name: "c", version: "2", place: "/x" }]
+    assert freeze_text(packages) == "A_b==1.0\nc==2\n"
+}
+
+test "freeze of no packages is empty text" {
+    assert freeze_text([]) == ""
+}
+
+test "json of no packages is an empty list" {
+    assert json_text([]) == "[]\n"
+}
+
+test "json escapes names and adds the editable place only when there is one" {
+    let packages = [Package { key: "a", name: "a\u{e9}", version: "1", place: "" }, Package { key: "c", name: "c", version: "2", place: "/x \"y\"" }]
+    assert json_text(packages) == "[{\"name\": \"a\\u00e9\", \"version\": \"1\"}, {\"name\": \"c\", \"version\": \"2\", \"editable_project_location\": \"/x \\\"y\\\"\"}]\n"
+}

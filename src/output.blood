@@ -1,0 +1,39 @@
+namespace pip_pulse
+
+pub struct Package { key: str, name: str, version: str, place: str }
+
+pub fn freeze_text(packages: [Package]) -> str {
+    let out = ""
+    for p in packages {
+        out.push("${p.name}==${p.version}\n")
+    }
+    out
+}
+
+pub fn json_string(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    std.json.push_str_with(mut out, text, .{ escape_del: true, escape_non_ascii: true })
+    std.text.from_utf8_lossy(out)
+}
+
+fn json_package(p: Package) -> str {
+    let name = json_string(p.name)
+    let version = json_string(p.version)
+    if p.place.len() == 0 {
+        return "{\"name\": $name, \"version\": $version}"
+    }
+    let place = json_string(p.place)
+    "{\"name\": $name, \"version\": $version, \"editable_project_location\": $place}"
+}
+
+pub fn json_text(packages: [Package]) -> str {
+    let out = "["
+    let first = true
+    for p in packages {
+        if !first { out.push(", ") }
+        out.push(json_package(p))
+        first = false
+    }
+    out.push("]\n")
+    out
+}
