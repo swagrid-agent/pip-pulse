@@ -110,3 +110,50 @@ pub fn read_suffixes(text: [u8], mut at: u64, mut out: str) {
         at = dev.next
     }
 }
+
+fn is_letter_or_digit(c: u8) -> bool {
+    (c >= 'a' && c <= 'z') || is_digit(c)
+}
+
+fn word_end(text: [u8], start: u64) -> u64 {
+    let at = start
+    while at < text.len() && is_letter_or_digit(text[at]) { at = at + 1 }
+    at
+}
+
+fn local_word(word: [u8]) -> str {
+    if digits_end(word, 0) == word.len() { return plain_number(word) }
+    std.text.from_utf8_lossy(word)
+}
+
+pub fn read_local(text: [u8], mut at: u64, mut out: str) -> bool {
+    if at == text.len() { return true }
+    if text[at] != '+' { return false }
+    let start = at + 1
+    let end = word_end(text, start)
+    if end == start { return false }
+    out.push("+")
+    out.push(local_word(text[start..end]))
+    at = end
+    while at + 1 < text.len() && is_separator(text[at]) && is_letter_or_digit(text[at + 1]) {
+        let next_start = at + 1
+        let next_end = word_end(text, next_start)
+        out.push(".")
+        out.push(local_word(text[next_start..next_end]))
+        at = next_end
+    }
+    at == text.len()
+}
+
+pub fn normal_version(raw: str) -> str {
+    let lowered = lower(raw.trim())
+    let text = std.bytes.of_str(lowered)
+    let at: u64 = 0
+    if text.len() > 0 && text[0] == 'v' { at = 1 }
+    let out = ""
+    read_epoch(text, mut at, mut out)
+    if !read_release(text, mut at, mut out) { return raw.clone() }
+    read_suffixes(text, mut at, mut out)
+    if read_local(text, mut at, mut out) { return out }
+    raw.clone()
+}

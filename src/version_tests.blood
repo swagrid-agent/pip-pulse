@@ -128,3 +128,59 @@ test "part prefers the long word over the short one" {
     assert part.word == "alpha"
     assert part.number == "1"
 }
+
+test "local reads words joined by one separator and drops zeros of digit words" {
+    let at: u64 = 0
+    let out = ""
+    assert read_local("+ab_01", mut at, mut out)
+    assert out == "+ab.1"
+    assert at == 6
+}
+
+test "local is false when a separator is not followed by a word" {
+    let at: u64 = 0
+    let out = ""
+    assert !read_local("+a..b", mut at, mut out)
+}
+
+test "local is true at the end of the text without a plus sign" {
+    let at: u64 = 0
+    let out = ""
+    assert read_local("", mut at, mut out)
+}
+
+test "normal version keeps a plain version" {
+    assert normal_version("1.0") == "1.0"
+}
+
+test "normal version normalises prefix, case, zeros, suffix and local part" {
+    assert normal_version("v01.02.0-RC.1+Ab_01") == "1.2.0rc1+ab.1"
+}
+
+test "normal version drops blanks at both ends" {
+    assert normal_version(" 1.0  ") == "1.0"
+}
+
+test "normal version keeps a local part of zero and a letter" {
+    assert normal_version("1.0+0a") == "1.0+0a"
+}
+
+test "normal version adds dev zero to an epoch version" {
+    assert normal_version("1!2.0.dev") == "1!2.0.dev0"
+}
+
+test "normal version drops zeros of a calendar version" {
+    assert normal_version("2024.01.05") == "2024.1.5"
+}
+
+test "normal version gives back the text as written when it cannot be read" {
+    assert normal_version("weird") == "weird"
+    assert normal_version("1.x") == "1.x"
+    assert normal_version("1.0-") == "1.0-"
+    assert normal_version("1.0+") == "1.0+"
+    assert normal_version("1.0+a..b") == "1.0+a..b"
+    assert normal_version("1.0a1b2") == "1.0a1b2"
+    assert normal_version("1.0 beta") == "1.0 beta"
+    assert normal_version("V 1 ") == "V 1 "
+    assert normal_version("") == ""
+}
