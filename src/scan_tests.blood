@@ -1,0 +1,60 @@
+namespace pip_pulse
+
+pub fn make_installed_tree() needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("/a/Zed_x-1.dist-info")?
+    std.sys.write_text("/a/Zed_x-1.dist-info/METADATA", "Name: Zed_x\nVersion: 1.0-1\n")?
+    std.sys.Fs.make_dir_all("/a/b-1.dist-info")?
+    std.sys.write_text("/a/b-1.dist-info/METADATA", "Name: Bee\nVersion: 1\n")?
+    std.sys.write_text("/a/b-1.dist-info/direct_url.json", r#"{"dir_info": {"editable": true}, "url": "file:///b"}"#)?
+    std.sys.Fs.make_dir_all("/a/python-3.dist-info")?
+    std.sys.write_text("/a/python-3.dist-info/METADATA", "Name: python\nVersion: 3\n")?
+    std.sys.Fs.make_dir_all("/c/zed.X-2.dist-info")?
+    std.sys.write_text("/c/zed.X-2.dist-info/METADATA", "Name: zed.X\nVersion: 2\n")?
+    std.sys.write_text("/c/file-3.egg-info", "Name: file\nVersion: 3\n")?
+}
+
+test "installed packages are found, sorted by key, and the editable place is kept" {
+    provide { std.sys.MemFs } {
+        make_installed_tree()?
+        let scan = scan_all(["/a", "/none", "/c"], true)?
+        assert scan.warnings.len() == 0
+        assert freeze_text(scan.packages) == "Bee==1\nfile==3\nZed_x==1.0.post1\n"
+        assert scan.packages[0].place == "/b"
+    }
+}
+
+test "the editable place stays empty when the folders do not ask for it" {
+    provide { std.sys.MemFs } {
+        make_installed_tree()?
+        let scan = scan_all(["/a"], false)?
+        assert scan.packages[0].place == ""
+    }
+}
+
+test "an empty entry and a name with an invalid key give two warnings" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/a/empty-1.dist-info")?
+        std.sys.Fs.make_dir_all("/a/~umpy-1.dist-info")?
+        std.sys.write_text("/a/~umpy-1.dist-info/METADATA", "Name: numpy\nVersion: 1\n")?
+        let scan = scan_all(["/a"], false)?
+        assert scan.packages.len() == 0
+        assert scan.warnings.len() == 2
+        assert scan.warnings[0] == "WARNING: Skipping /a/empty-1.dist-info due to invalid metadata entry 'name'"
+        assert scan.warnings[1] == "WARNING: Ignoring invalid distribution ~umpy (/a)"
+    }
+}
+
+test "refusals name the missing version, the egg entry and the unreadable folder" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/a/b-1.dist-info")?
+        std.sys.write_text("/a/b-1.dist-info/METADATA", "Name: b\n")?
+        let no_version = try { scan_all(["/a"], false)?; "none" } catch { Refusal { why } => why }
+        assert no_version == "no version in /a/b-1.dist-info"
+        std.sys.Fs.make_dir_all("/e")?
+        std.sys.write_text("/e/b.egg-link", "")?
+        let egg = try { scan_all(["/e"], false)?; "none" } catch { Refusal { why } => why }
+        assert egg == "eggs are not supported: /e/b.egg-link"
+        let unreadable = try { scan_all(["/e/b.egg-link"], false)?; "none" } catch { Refusal { why } => why }
+        assert unreadable == "cannot read the folder /e/b.egg-link"
+    }
+}

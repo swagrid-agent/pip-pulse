@@ -1,0 +1,115 @@
+namespace pip_pulse
+
+pub struct Scan { packages: Vec<Package> = [], warnings: Vec<str> = [], seen: Set<str> = Set.new() }
+
+fn entry_path(folder: str, name: str) -> str {
+    std.path.normalize("$folder/$name")
+}
+
+fn entry_names(folder: str) -> Vec<str> needs { std.sys.Fs } fails { Refusal } {
+    let names: Vec<str> = try { [e.name.clone() for e in std.sys.Fs.list(folder)?] } catch {
+        std.sys.IoError { .. } => fail Refusal { why: "cannot read the folder $folder" }
+    }
+    names.sort()
+    names
+}
+
+fn check_eggs(folder: str, names: [str]) fails { Refusal } {
+    for name in names {
+        if name.ends_with(".egg") || name.ends_with(".egg-link") {
+            fail Refusal { why: "eggs are not supported: ${entry_path(folder, name)}" }
+        }
+    }
+}
+
+fn metadata_text(info: str) -> std.bytes.Bytes needs { std.sys.Fs } {
+    let data = read_or_empty("$info/METADATA")
+    if data.len() > 0 { return data }
+    let pkg_info = read_or_empty("$info/PKG-INFO")
+    if pkg_info.len() > 0 { return pkg_info }
+    read_or_empty(info)
+}
+
+fn is_utf8(data: [u8]) -> bool {
+    try { std.bytes.validate_utf8(data)?; true } catch { std.Malformed { .. } => false }
+}
+
+fn editable_place_of(info: str, wants_place: bool) -> str needs { std.sys.Fs } {
+    if !wants_place { return "" }
+    editable_place(std.text.from_utf8_lossy(read_or_empty("$info/direct_url.json")))
+}
+
+fn package_key(entry: str, package_name: str) -> str {
+    let stem = info_stem(entry)
+    if stem == "" { return canonical(package_name) }
+    canonical(stem)
+}
+
+fn is_left_out(key: str) -> bool {
+    key == "python" || key == "wsgiref" || key == "argparse"
+}
+
+fn add_entry(mut scan: Scan, folder: str, entry: str, wants_place: bool) needs { std.sys.Fs } fails { Refusal } {
+    let info = entry_path(folder, entry)
+    let data = metadata_text(info)
+    if !is_utf8(data) { fail Refusal { why: "not valid UTF-8: $info" } }
+    let .Some(package_name) = field_value(data, "name") else {
+        scan.warnings.push("WARNING: Skipping $info due to invalid metadata entry 'name'")
+        return
+    }
+    if !scan.seen.insert(canonical(package_name)) { return }
+    let key = package_key(entry, package_name)
+    if !is_valid_name(std.bytes.of_str(key)) {
+        scan.warnings.push("WARNING: Ignoring invalid distribution $key ($folder)")
+        return
+    }
+    if is_left_out(key) { return }
+    let .Some(raw_version) = field_value(data, "version") else {
+        fail Refusal { why: "no version in $info" }
+    }
+    scan.packages.push(Package {
+        key: key,
+        name: package_name,
+        version: normal_version(raw_version),
+        place: editable_place_of(info, wants_place),
+    })
+}
+
+fn scan_folder(mut scan: Scan, folder: str, wants_place: bool) needs { std.sys.Fs } fails { Refusal } {
+    if folder.ends_with(".egg") { fail Refusal { why: "eggs are not supported: $folder" } }
+    if !path_exists(folder) { return }
+    let names = entry_names(folder)?
+    check_eggs(folder, names)?
+    for name in names {
+        if is_info_name(name) { add_entry(mut scan, folder, name, wants_place)? }
+    }
+}
+
+fn ordered_keys(packages: [Package]) -> Vec<str> {
+    let keys: Vec<str> = [p.key.clone() for p in packages]
+    keys.sort()
+    let distinct: Vec<str> = []
+    for key in keys {
+        if distinct.len() == 0 || distinct[distinct.len() - 1] != key { distinct.push(key.clone()) }
+    }
+    distinct
+}
+
+fn sorted_packages(packages: [Package]) -> Vec<Package> {
+    let out: Vec<Package> = []
+    for key in ordered_keys(packages) {
+        for p in packages {
+            if p.key == key { out.push(p.clone()) }
+        }
+    }
+    out
+}
+
+pub fn scan_all(folders: [str], wants_place: bool) -> Scan needs { std.sys.Fs } fails { Refusal } {
+    let scan = Scan {}
+    for folder in folders {
+        scan_folder(mut scan, folder, wants_place)?
+    }
+    scan.packages = sorted_packages(scan.packages)
+    scan
+}
