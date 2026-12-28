@@ -79,3 +79,68 @@ pub fn user_folder(settings: Settings, version: str) -> str {
     if base == "" { return "" }
     "$base/lib/$version/site-packages"
 }
+
+@derive(Show)
+pub struct Refusal { why: str }
+
+pub fn add_path(mut paths: Vec<str>, path: str) {
+    for known in paths {
+        if known == path { return }
+    }
+    paths.push(path.clone())
+}
+
+pub fn add_site(mut paths: Vec<str>, folder: str) needs { std.sys.Fs } {
+    if !path_exists(folder) { return }
+    add_path(mut paths, folder)
+    let names = listed_names(folder)
+    for name in names {
+        if !is_pth_file(name) { continue }
+        let text = std.text.from_utf8_lossy(read_or_empty("$folder/$name"))
+        for path in pth_paths(folder, text) {
+            if path_exists(path) { add_path(mut paths, path) }
+        }
+    }
+}
+
+fn listed_names(folder: str) -> Vec<str> needs { std.sys.Fs } {
+    let names: Vec<str> = try { [e.name.clone() for e in std.sys.Fs.list(folder)?] } catch {
+        std.sys.IoError { .. } => []
+    }
+    names.sort()
+    names
+}
+
+fn is_pth_file(name: str) -> bool {
+    let data = std.bytes.of_str(name)
+    data.len() > 4 && data[0] != '.' && std.text.from_utf8_lossy(data[data.len() - 4..data.len()]) == ".pth"
+}
+
+pub fn python_version(link: str) -> str needs { std.sys.Fs } fails { Refusal } {
+    let .Some(target) = resolved(link) else {
+        fail Refusal { why: "cannot tell the Python version from $link" }
+    }
+    let name = last_part(target)
+    if !is_python_name(name) {
+        fail Refusal { why: "cannot tell the Python version from $link" }
+    }
+    name
+}
+
+fn resolved(link: str) -> Option<str> needs { std.sys.Fs } {
+    try { .Some(std.sys.Fs.resolve(link)?) } catch { std.sys.IoError { .. } => .None }
+}
+
+fn last_part(path: str) -> str {
+    let data = std.bytes.of_str(path)
+    let at = data.len()
+    while at > 0 && data[at - 1] != '/' { at = at - 1 }
+    std.text.from_utf8_lossy(data[at..data.len()])
+}
+
+fn is_python_name(name: str) -> bool {
+    let data = std.bytes.of_str(name)
+    if !starts_with_word(data, "python3.") { return false }
+    let end = digits_end(data, 8)
+    end == data.len() && end > 8
+}

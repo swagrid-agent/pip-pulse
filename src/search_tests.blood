@@ -41,3 +41,45 @@ test "no user site gives no user folder" {
 test "no home and no user base give no user folder" {
     assert user_folder(Settings {}, "python3.12") == ""
 }
+
+pub fn make_python(folder: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(folder)?
+    std.sys.write_text("$folder/python3.12", "")?
+    std.sys.Fs.symlink("python3.12", "$folder/python3")?
+}
+
+test "a folder is added once, at the end" {
+    let paths: Vec<str> = []
+    add_path(mut paths, "/x")
+    add_path(mut paths, "/y")
+    add_path(mut paths, "/x")
+    assert std.text.join(paths, " ") == "/x /y"
+}
+
+test "a site folder adds its pth paths that exist, in byte order" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/s/below")?
+        std.sys.Fs.make_dir_all("/x")?
+        std.sys.write_text("/s/a.pth", "below\n/nonexistent\n/x\n")?
+        std.sys.write_text("/s/B.pth", "/x\n")?
+        std.sys.write_text("/s/.h.pth", "/\n")?
+        let paths: Vec<str> = []
+        add_site(mut paths, "/s")
+        add_site(mut paths, "/none")
+        assert std.text.join(paths, " ") == "/s /x /s/below"
+    }
+}
+
+test "a python link gives the version of the file it leads to" {
+    provide { std.sys.MemFs } {
+        make_python("/usr/bin")?
+        assert python_version("/usr/bin/python3")? == "python3.12"
+    }
+}
+
+test "a missing python link is refused with its name" {
+    provide { std.sys.MemFs } {
+        let why = try { python_version("/v/bin/python3")? } catch { Refusal { why } => why }
+        assert why == "cannot tell the Python version from /v/bin/python3"
+    }
+}
