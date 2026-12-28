@@ -184,3 +184,16 @@ test "normal version gives back the text as written when it cannot be read" {
     assert normal_version("V 1 ") == "V 1 "
     assert normal_version("") == ""
 }
+
+test "only a dash makes a post number without a word" {
+    assert normal_version("1.0-1") == "1.0.post1"
+    assert normal_version("1.0_1") == "1.0_1"
+    assert normal_version("1.0a1.1") == "1.0a1.1"
+    assert normal_version("1.0a1_1") == "1.0a1_1"
+    assert read_part("-1", 0, ["post"]).is_none()
+}
+
+test "a separator after a word may stand without a number" {
+    assert normal_version("1.0a-") == "1.0a0"
+    assert normal_version("1.0a.post1") == "1.0a0.post1"
+}

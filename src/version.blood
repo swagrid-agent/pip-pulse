@@ -69,22 +69,19 @@ fn first_word(text: [u8], at: u64, words: [str]) -> Option<str> {
 }
 
 pub fn read_part(text: [u8], at: u64, words: [str]) -> Option<Part> {
-    let word = ""
-    let digits_at = skip_separator(text, at)
-    if first_word(text, digits_at, words) is .Some(found) {
-        word = found.clone()
-        digits_at = skip_separator(text, digits_at + std.bytes.of_str(found).len())
-    }
+    let word_at = skip_separator(text, at)
+    let .Some(word) = first_word(text, word_at, words) else { return .None }
+    let digits_at = skip_separator(text, word_at + std.bytes.of_str(word).len())
     let number_end = digits_end(text, digits_at)
-    if word.len() == 0 && number_end == digits_at { return .None }
     .Some(Part { word: word, number: plain_number(text[digits_at..number_end]), next: number_end })
 }
 
-fn read_word_part(text: [u8], at: u64, words: [str]) -> Option<Part> {
-    if read_part(text, at, words) is .Some(part) {
-        if part.word.len() > 0 { return .Some(part) }
+fn read_post(text: [u8], at: u64) -> Option<Part> {
+    if at < text.len() && text[at] == '-' {
+        let end = digits_end(text, at + 1)
+        if end > at + 1 { return .Some(Part { word: "", number: plain_number(text[at + 1..end]), next: end }) }
     }
-    .None
+    read_part(text, at, ["post", "rev", "r"])
 }
 
 fn printed_pre(word: str) -> str {
@@ -94,17 +91,17 @@ fn printed_pre(word: str) -> str {
 }
 
 pub fn read_suffixes(text: [u8], mut at: u64, mut out: str) {
-    if read_word_part(text, at, ["alpha", "beta", "preview", "pre", "rc", "a", "b", "c"]) is .Some(pre) {
+    if read_part(text, at, ["alpha", "beta", "preview", "pre", "rc", "a", "b", "c"]) is .Some(pre) {
         out.push(printed_pre(pre.word))
         out.push(pre.number)
         at = pre.next
     }
-    if read_part(text, at, ["post", "rev", "r"]) is .Some(post) {
+    if read_post(text, at) is .Some(post) {
         out.push(".post")
         out.push(post.number)
         at = post.next
     }
-    if read_word_part(text, at, ["dev"]) is .Some(dev) {
+    if read_part(text, at, ["dev"]) is .Some(dev) {
         out.push(".dev")
         out.push(dev.number)
         at = dev.next

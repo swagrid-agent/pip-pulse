@@ -21,6 +21,13 @@ fn pad(text: str, width: u64) -> str {
     out
 }
 
+fn without_end_spaces(text: str) -> str {
+    let data = std.bytes.of_str(text)
+    let end = data.len()
+    while end > 0 && is_blank(data[end - 1]) { end = end - 1 }
+    text[0..end].clone()
+}
+
 fn dashes(width: u64) -> str {
     let out = ""
     let n: u64 = 0
@@ -59,9 +66,9 @@ fn widths_of(packages: [Package], editable: bool) -> Widths {
 
 fn row_text(name: str, version: str, place: str, widths: Widths, editable: bool) -> str {
     let padded_name = pad(name, widths.name)
-    if !editable || place.len() == 0 { return "$padded_name $version" }
+    if !editable { return without_end_spaces("$padded_name $version") }
     let padded_version = pad(version, widths.version)
-    "$padded_name $padded_version $place"
+    without_end_spaces("$padded_name $padded_version $place")
 }
 
 pub fn columns_text(packages: [Package]) -> str {

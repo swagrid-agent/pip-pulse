@@ -22,3 +22,8 @@ test "table adds the editable project location column when one package is editab
     let packages = [Package { key: "a", name: "a", version: "1", place: "" }, Package { key: "b", name: "b", version: "1", place: "/srv/b" }]
     assert columns_text(packages) == "Package Version Editable project location\n------- ------- -------------------------\na       1\nb       1       /srv/b\n"
 }
+
+test "table lines never end with a space" {
+    let packages = [Package { key: "a", name: "a", version: "V 1 ", place: "" }, Package { key: "b", name: "b", version: "", place: "" }]
+    assert columns_text(packages) == "Package Version\n------- -------\na       V 1\nb\n"
+}
