@@ -1,0 +1,29 @@
+namespace pip_pulse
+
+test "a label value keeps the blanks at its end" {
+    assert field_value("X: 1\nnAmE:\t a b \nName: c\n", "name") == .Some("a b ")
+}
+
+test "an empty label value gives empty text" {
+    assert field_value("Name:\n", "name") == .Some("")
+}
+
+test "an empty line ends the header before the label" {
+    assert field_value("X: 1\n\nName: a\n", "name").is_none()
+}
+
+test "a line without a label ends the header" {
+    assert field_value("X: 1\nno label here\nName: a\n", "name").is_none()
+}
+
+test "a continuation line is not a label" {
+    assert field_value("X: 1\n Name: a\n", "name").is_none()
+}
+
+test "empty text has no label" {
+    assert field_value("", "name").is_none()
+}
+
+test "a version label ends at a line end with no blanks" {
+    assert field_value("Name:tight\r\nVersion:2", "version") == .Some("2")
+}

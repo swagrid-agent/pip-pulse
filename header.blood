@@ -1,0 +1,54 @@
+namespace pip_pulse
+
+pub fn is_blank(c: u8) -> bool {
+    c == ' ' || c == '\t'
+}
+
+pub fn lower_byte(c: u8) -> u8 {
+    if c >= 'A' && c <= 'Z' { return c + 32 }
+    c
+}
+
+fn is_label_byte(c: u8) -> bool {
+    c >= '!' && c <= '~' && c != ':'
+}
+
+fn label_length(line: [u8]) -> u64 {
+    let at: u64 = 0
+    while at < line.len() && is_label_byte(line[at]) { at = at + 1 }
+    at
+}
+
+fn same_label(name: [u8], label: [u8]) -> bool {
+    if name.len() != label.len() { return false }
+    let at: u64 = 0
+    while at < name.len() {
+        if lower_byte(name[at]) != label[at] { return false }
+        at = at + 1
+    }
+    true
+}
+
+fn value_text(text: [u8]) -> str {
+    let at: u64 = 0
+    while at < text.len() && is_blank(text[at]) { at = at + 1 }
+    std.text.from_utf8_lossy(text[at..text.len()])
+}
+
+pub fn field_value(data: [u8], label: [u8]) -> Option<str> {
+    let at: u64 = 0
+    while at < data.len() {
+        let start = at
+        let end = std.bytes.next_line(data, mut at)
+        let line = data[start..end]
+        if line.len() == 0 { return .None }
+        if !is_blank(line[0]) {
+            let name_end = label_length(line)
+            if name_end == 0 || name_end >= line.len() || line[name_end] != ':' { return .None }
+            if same_label(line[0..name_end], label) {
+                return .Some(value_text(line[name_end + 1..line.len()]))
+            }
+        }
+    }
+    .None
+}
