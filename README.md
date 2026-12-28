@@ -84,12 +84,13 @@ These are the known limits of pip-pulse:
 - Only pip 24.0 was tested. Newer pip versions print some version texts differently, and Python below 3.11 searches for packages in another way.
 - Python is always `/usr/bin/python3` of Debian, Ubuntu or Mint, or the environment in `VIRTUAL_ENV`. A `python3` found elsewhere in `PATH` is not used. An environment that sees the system packages always gets those of `/usr`.
 - Inside an environment, the original is the pip of that environment. When its pip has another version, the output may differ.
-- Two entries of one package in one folder: pip-pulse uses the first one by bytes, pip uses the one the file system names first. Several warnings may come in another order.
+- Two entries of one package in one folder: pip-pulse uses the first one by bytes, pip uses the one the file system names first. Two packages with the same sort key in one folder, and several warnings, may come in another order.
 - `import` lines in `.pth` files, `sitecustomize.py` and `PYTHONHOME` can change the search in Python. pip-pulse ignores them.
 - Settings of pip (`pip.conf`, `PIP_FORMAT` and others) are ignored. All other options of `pip list` are refused with status 2.
-- A damaged `direct_url.json`, or an editable URL that does not start with `file://`, counts as "not editable".
-- Old eggs (`.egg`, `.egg-link`) are refused with status 2. Files in the place of a search folder, such as zip files, are refused too. pip reads zip files, pip-pulse does not.
-- A name or a version on two lines, tabs in a name, capital letters outside `A` to `Z` in a canonical name, a first header line that starts with `From `, lines that end with a lone `\r`, and a `PYTHONPATH` part that starts with `//` are not handled like pip.
+- A damaged `direct_url.json`, or an editable URL that does not start with `file://`, counts as "not editable". pip prints a warning or stops. pip also cuts a URL at `?` or `#` and removes the host `localhost`.
+- A `.pth` file that is not UTF-8 makes Python stop. pip-pulse goes on.
+- Old eggs (`.egg`, `.egg-link`) are refused with status 2. Files in the place of a search folder, such as zip files, are refused too. pip reads zip files and ignores other files. A folder that ends with `.EGG` in capital letters is read like any other.
+- A name or a version on two lines, tabs in a name, capital letters outside `A` to `Z` in a canonical name, blanks other than space and tab around a version, a first header line that starts with `From `, lines that end with a lone `\r`, and a `PYTHONPATH` part that starts with `//` are not handled like pip.
 - When `HOME` is not set, pip asks the user database. pip-pulse then has no user folder.
 - On a terminal, pip colours its warnings. pip-pulse does not.
 

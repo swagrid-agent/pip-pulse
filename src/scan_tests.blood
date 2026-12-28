@@ -58,3 +58,12 @@ test "refusals name the missing version, the egg entry and the unreadable folder
         assert unreadable == "cannot read the folder /e/b.egg-link"
     }
 }
+
+test "a folder below a plain file counts as missing" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("/f", "")?
+        let scan = scan_all(["/f/k"], false)?
+        assert scan.packages.len() == 0
+        assert scan.warnings.len() == 0
+    }
+}
