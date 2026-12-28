@@ -1,0 +1,44 @@
+namespace pip_pulse
+
+fn is_digit(c: u8) -> bool {
+    c >= '0' && c <= '9'
+}
+
+pub fn digits_end(text: [u8], start: u64) -> u64 {
+    let at = start
+    while at < text.len() && is_digit(text[at]) { at = at + 1 }
+    at
+}
+
+pub fn plain_number(digits: [u8]) -> str {
+    if digits.len() == 0 { return "0" }
+    let at: u64 = 0
+    while at + 1 < digits.len() && digits[at] == '0' { at = at + 1 }
+    std.text.from_utf8_lossy(digits[at..digits.len()])
+}
+
+pub fn read_epoch(text: [u8], mut at: u64, mut out: str) {
+    let end = digits_end(text, at)
+    if end > at && end < text.len() && text[end] == '!' {
+        let number = plain_number(text[at..end])
+        if number != "0" {
+            out.push(number)
+            out.push("!")
+        }
+        at = end + 1
+    }
+}
+
+pub fn read_release(text: [u8], mut at: u64, mut out: str) -> bool {
+    let end = digits_end(text, at)
+    if end == at { return false }
+    out.push(plain_number(text[at..end]))
+    at = end
+    while at + 1 < text.len() && text[at] == '.' && is_digit(text[at + 1]) {
+        let next = digits_end(text, at + 1)
+        out.push(".")
+        out.push(plain_number(text[at + 1..next]))
+        at = next
+    }
+    true
+}

@@ -1,0 +1,60 @@
+namespace pip_pulse
+
+test "plain number drops leading zeros" {
+    assert plain_number("007") == "7"
+}
+
+test "plain number of zeros or nothing is zero" {
+    assert plain_number("000") == "0"
+    assert plain_number("") == "0"
+}
+
+test "plain number keeps a number of any length" {
+    assert plain_number("99999999999999999999999") == "99999999999999999999999"
+}
+
+test "digits end stops at the first byte that is not a digit" {
+    assert digits_end("ab12c", 2) == 4
+    assert digits_end("ab", 0) == 0
+}
+
+test "release reads digits joined by dots from the position" {
+    let at: u64 = 0
+    let out = ""
+    let found = read_release("01.002.0rc1", mut at, mut out)
+    assert found
+    assert out == "1.2.0"
+    assert at == 8
+}
+
+test "release is false without a digit" {
+    let at: u64 = 0
+    let out = ""
+    let found = read_release("weird", mut at, mut out)
+    assert !found
+    assert out == ""
+}
+
+test "epoch keeps a number that is not zero" {
+    let at: u64 = 0
+    let out = ""
+    read_epoch("2!1.0", mut at, mut out)
+    assert out == "2!"
+    assert at == 2
+}
+
+test "epoch zero is not printed" {
+    let at: u64 = 0
+    let out = ""
+    read_epoch("0!1", mut at, mut out)
+    assert out == ""
+    assert at == 2
+}
+
+test "epoch leaves the position alone without an exclamation mark" {
+    let at: u64 = 0
+    let out = ""
+    read_epoch("1.0", mut at, mut out)
+    assert out == ""
+    assert at == 0
+}
