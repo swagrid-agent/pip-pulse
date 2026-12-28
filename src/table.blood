@@ -1,0 +1,80 @@
+namespace pip_pulse
+
+@derive(Copy)
+pub struct Widths { name: u64, version: u64, place: u64 }
+
+pub fn char_count(text: str) -> u64 {
+    let count: u64 = 0
+    for b in std.bytes.of_str(text) {
+        if b < 128 || b >= 192 { count = count + 1 }
+    }
+    count
+}
+
+fn pad(text: str, width: u64) -> str {
+    let out = text.clone()
+    let n = char_count(text)
+    while n < width {
+        out.push(" ")
+        n = n + 1
+    }
+    out
+}
+
+fn dashes(width: u64) -> str {
+    let out = ""
+    let n: u64 = 0
+    while n < width {
+        out.push("-")
+        n = n + 1
+    }
+    out
+}
+
+fn widest(current: u64, text: str) -> u64 {
+    let n = char_count(text)
+    if n > current { return n }
+    current
+}
+
+fn has_editable(packages: [Package]) -> bool {
+    for p in packages {
+        if p.place.len() > 0 { return true }
+    }
+    false
+}
+
+fn widths_of(packages: [Package], editable: bool) -> Widths {
+    let name_width = char_count("Package")
+    let version_width = char_count("Version")
+    let place_width: u64 = 0
+    if editable { place_width = char_count("Editable project location") }
+    for p in packages {
+        name_width = widest(name_width, p.name)
+        version_width = widest(version_width, p.version)
+        place_width = widest(place_width, p.place)
+    }
+    Widths { name: name_width, version: version_width, place: place_width }
+}
+
+fn row_text(name: str, version: str, place: str, widths: Widths, editable: bool) -> str {
+    let padded_name = pad(name, widths.name)
+    if !editable || place.len() == 0 { return "$padded_name $version" }
+    let padded_version = pad(version, widths.version)
+    "$padded_name $padded_version $place"
+}
+
+pub fn columns_text(packages: [Package]) -> str {
+    if packages.len() == 0 { return "" }
+    let editable = has_editable(packages)
+    let widths = widths_of(packages, editable)
+    let out = row_text("Package", "Version", "Editable project location", widths, editable)
+    out.push("\n")
+    out.push(row_text(dashes(widths.name), dashes(widths.version), dashes(widths.place), widths, editable))
+    out.push("\n")
+    for p in packages {
+        out.push(row_text(p.name, p.version, p.place, widths, editable))
+        out.push("\n")
+    }
+    out
+}

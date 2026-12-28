@@ -1,0 +1,24 @@
+namespace pip_pulse
+
+test "char_count counts characters and not bytes" {
+    assert char_count("accént") == 6
+}
+
+test "table of no packages is empty text" {
+    assert columns_text([]) == ""
+}
+
+test "table of one package has two columns and a dashed line" {
+    let packages = [Package { key: "b", name: "b", version: "1", place: "" }]
+    assert columns_text(packages) == "Package Version\n------- -------\nb       1\n"
+}
+
+test "table widens the columns to the longest text in characters" {
+    let packages = [Package { key: "accénted-name", name: "accénted-name", version: "1.0.post1", place: "" }, Package { key: "b", name: "b", version: "1", place: "" }]
+    assert columns_text(packages) == "Package       Version\n------------- ---------\naccénted-name 1.0.post1\nb             1\n"
+}
+
+test "table adds the editable project location column when one package is editable" {
+    let packages = [Package { key: "a", name: "a", version: "1", place: "" }, Package { key: "b", name: "b", version: "1", place: "/srv/b" }]
+    assert columns_text(packages) == "Package Version Editable project location\n------- ------- -------------------------\na       1\nb       1       /srv/b\n"
+}
