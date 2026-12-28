@@ -1,0 +1,33 @@
+namespace pip_pulse
+
+test "no argument gives the columns format" {
+    assert parse_args([]) == .Some(Format.Columns)
+}
+
+test "the columns argument gives the columns format" {
+    assert parse_args(["--format=columns"]) == .Some(Format.Columns)
+}
+
+test "the freeze argument gives the freeze format" {
+    assert parse_args(["--format=freeze"]) == .Some(Format.Freeze)
+}
+
+test "the json argument gives the json format" {
+    assert parse_args(["--format=json"]) == .Some(Format.Json)
+}
+
+test "an unknown format is refused" {
+    assert parse_args(["--format=xml"]).is_none()
+}
+
+test "an empty argument is refused" {
+    assert parse_args([""]).is_none()
+}
+
+test "two format arguments are refused" {
+    assert parse_args(["--format=json", "--format=json"]).is_none()
+}
+
+test "usage text has two lines and no line end at its end" {
+    assert usage() == "usage: pip-pulse [--format=columns|--format=freeze|--format=json]\nPrints the installed Python packages. It takes no other arguments."
+}

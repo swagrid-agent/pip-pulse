@@ -1,0 +1,18 @@
+namespace pip_pulse
+
+@derive(Copy, Eq)
+pub enum Format { Columns, Freeze, Json }
+
+pub fn usage() -> str {
+    "usage: pip-pulse [--format=columns|--format=freeze|--format=json]\nPrints the installed Python packages. It takes no other arguments."
+}
+
+pub fn parse_args(args: [str]) -> Option<Format> {
+    if args.len() == 0 { return .Some(Format.Columns) }
+    if args.len() > 1 { return .None }
+    let arg = args[0]
+    if arg == "--format=columns" { return .Some(Format.Columns) }
+    if arg == "--format=freeze" { return .Some(Format.Freeze) }
+    if arg == "--format=json" { return .Some(Format.Json) }
+    .None
+}

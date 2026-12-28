@@ -1,0 +1,14 @@
+namespace pip_pulse
+
+pub struct Settings { python_path: str = "", venv: str = "", user_base: str = "", home: str = "", no_user_site: bool = false }
+
+pub fn read_settings() -> Settings needs { std.sys.Env } {
+    let no_user_site_value = std.sys.Env.var("PYTHONNOUSERSITE") ?? ""
+    Settings {
+        python_path: std.sys.Env.var("PYTHONPATH") ?? "",
+        venv: std.sys.Env.var("VIRTUAL_ENV") ?? "",
+        user_base: std.sys.Env.var("PYTHONUSERBASE") ?? "",
+        home: std.sys.Env.var("HOME") ?? "",
+        no_user_site: no_user_site_value != "" && no_user_site_value != "0",
+    }
+}

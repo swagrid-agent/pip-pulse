@@ -1,0 +1,17 @@
+namespace pip_pulse
+
+test "run with no argument returns 0" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        assert run([], Settings {}) == 0
+        assert std.sys.Stdio.Capture.stdout_text()? == ""
+        assert std.sys.Stdio.Capture.stderr_text()? == ""
+    }
+}
+
+test "run refuses an unknown argument with status 2 and the usage text" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        assert run(["list"], Settings {}) == 2
+        assert std.sys.Stdio.Capture.stdout_text()? == ""
+        assert std.sys.Stdio.Capture.stderr_text()? == "usage: pip-pulse [--format=columns|--format=freeze|--format=json]\nPrints the installed Python packages. It takes no other arguments.\n"
+    }
+}

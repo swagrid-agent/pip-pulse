@@ -1,0 +1,9 @@
+namespace pip_pulse
+
+pub fn run(args: [str], _settings: Settings) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    if parse_args(args) is .None {
+        std.sys.Stdio.eprintln(usage())
+        return 2
+    }
+    0
+}
