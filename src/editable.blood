@@ -1,0 +1,52 @@
+namespace pip_pulse
+
+@derive(std.Json)
+pub struct DirInfo { editable: bool = false }
+
+@derive(std.Json)
+pub struct DirectUrl { dir_info: DirInfo = DirInfo {}, url: str = "" }
+
+fn hex_value(c: u8) -> u8 {
+    if c >= '0' && c <= '9' { return c - '0' }
+    if c >= 'a' && c <= 'f' { return c - 'a' + 10 }
+    if c >= 'A' && c <= 'F' { return c - 'A' + 10 }
+    16
+}
+
+fn is_escape(text: [u8], at: u64) -> bool {
+    at + 2 < text.len() && text[at] == '%' && hex_value(text[at + 1]) < 16 && hex_value(text[at + 2]) < 16
+}
+
+pub fn percent_decode(text: [u8]) -> str {
+    let out = std.bytes.Bytes.new()
+    let at: u64 = 0
+    while at < text.len() {
+        if is_escape(text, at) {
+            out.push_byte(hex_value(text[at + 1]) * 16 + hex_value(text[at + 2]))
+            at = at + 3
+        } else {
+            out.push_byte(text[at])
+            at = at + 1
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+fn has_prefix(data: [u8], prefix: [u8]) -> bool {
+    if data.len() < prefix.len() { return false }
+    let at: u64 = 0
+    while at < prefix.len() {
+        if data[at] != prefix[at] { return false }
+        at = at + 1
+    }
+    true
+}
+
+pub fn editable_place(json: str) -> str {
+    let direct = try { std.json.decode<DirectUrl>(json)? } catch { std.json.Bad { .. } => return "" }
+    if !direct.dir_info.editable { return "" }
+    let prefix = std.bytes.of_str("file://")
+    let data = std.bytes.of_str(direct.url)
+    if !has_prefix(data, prefix) { return "" }
+    percent_decode(data[prefix.len()..data.len()])
+}

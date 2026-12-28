@@ -1,0 +1,33 @@
+namespace pip_pulse
+
+test "percent escapes decode to bytes" {
+    assert percent_decode("/a%20b/%C3%A9") == "/a b/\u{e9}"
+}
+
+test "a broken percent escape stays as it is" {
+    assert percent_decode("/a%zz%4") == "/a%zz%4"
+}
+
+test "an editable url gives its decoded place" {
+    assert editable_place(r#"{"dir_info": {"editable": true}, "url": "file:///srv/a%20b"}"#) == "/srv/a b"
+}
+
+test "unknown fields are ignored for the editable place" {
+    assert editable_place(r#"{"url": "file:///srv/b", "dir_info": {"editable": true}, "other": [1]}"#) == "/srv/b"
+}
+
+test "a missing editable flag is not editable" {
+    assert editable_place(r#"{"dir_info": {}, "url": "file:///srv/c"}"#) == ""
+}
+
+test "an editable flag set to false is not editable" {
+    assert editable_place(r#"{"dir_info": {"editable": false}, "url": "file:///srv/c"}"#) == ""
+}
+
+test "an archive install is not editable" {
+    assert editable_place(r#"{"archive_info": {}, "url": "https://example.org/w.whl"}"#) == ""
+}
+
+test "a damaged direct_url json gives an empty place" {
+    assert editable_place("{bad") == ""
+}
