@@ -144,3 +144,80 @@ fn is_python_name(name: str) -> bool {
     let end = digits_end(data, 8)
     end == data.len() && end > 8
 }
+
+pub fn debian_folders(prefix: str, version: str) -> Vec<str> {
+    let folders: Vec<str> = []
+    folders.push(joined(prefix, "local/lib/$version/dist-packages"))
+    folders.push(joined(prefix, "lib/python3/dist-packages"))
+    folders.push(joined(prefix, "lib/$version/dist-packages"))
+    folders
+}
+
+fn joined(folder: str, rest: str) -> str {
+    std.path.normalize("$folder/$rest")
+}
+
+fn path_parts(text: str) -> Vec<str> {
+    let parts: Vec<str> = []
+    let data = std.bytes.of_str(text)
+    let start: u64 = 0
+    let at: u64 = 0
+    while at <= data.len() {
+        if at == data.len() || data[at] == ':' {
+            parts.push(std.text.from_utf8_lossy(data[start..at]))
+            start = at + 1
+        }
+        at = at + 1
+    }
+    parts
+}
+
+fn add_python_path(mut paths: Vec<str>, python_path: str) needs { std.sys.Fs } {
+    if python_path == "" { return }
+    for part in path_parts(python_path) {
+        add_path(mut paths, absolute(part))
+    }
+}
+
+fn add_sites(mut paths: Vec<str>, folders: Vec<str>) needs { std.sys.Fs } {
+    for folder in folders {
+        add_site(mut paths, folder)
+    }
+}
+
+fn environment_root(settings: Settings) -> str needs { std.sys.Fs } {
+    if settings.venv == "" { return "" }
+    let root = absolute(settings.venv)
+    if path_exists("$root/pyvenv.cfg") { root } else { "" }
+}
+
+fn python_link(root: str) -> str {
+    if root == "" { return "/usr/bin/python3" }
+    "$root/bin/python3"
+}
+
+fn venv_config(root: str) -> str needs { std.sys.Fs } {
+    if root == "" { return "" }
+    std.text.from_utf8_lossy(read_or_empty("$root/pyvenv.cfg"))
+}
+
+fn add_user_site(mut paths: Vec<str>, settings: Settings, python: str) needs { std.sys.Fs } {
+    let folder = user_folder(settings, python)
+    if folder != "" { add_site(mut paths, folder) }
+}
+
+pub fn search_paths(settings: Settings) -> Vec<str> needs { std.sys.Fs } fails { Refusal } {
+    let paths: Vec<str> = []
+    add_python_path(mut paths, settings.python_path)
+    let root = environment_root(settings)
+    let python = python_version(python_link(root))?
+    if root != "" {
+        add_site(mut paths, "$root/lib/$python/site-packages")
+        add_sites(mut paths, debian_folders(root, python))
+    }
+    if wants_system(venv_config(root)) {
+        add_user_site(mut paths, settings, python)
+        add_sites(mut paths, debian_folders("/usr", python))
+    }
+    paths
+}

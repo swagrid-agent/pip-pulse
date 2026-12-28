@@ -83,3 +83,31 @@ test "a missing python link is refused with its name" {
         assert why == "cannot tell the Python version from /v/bin/python3"
     }
 }
+
+test "the search path has the python path, then the user and system folders" {
+    provide { std.sys.MemFs } {
+        make_python("/usr/bin")?
+        std.sys.Fs.make_dir_all("/usr/lib/python3/dist-packages")?
+        std.sys.Fs.make_dir_all("/h/.local/lib/python3.12/site-packages")?
+        let paths = search_paths(Settings { python_path: "/p:/q/../p:/r", home: "/h", venv: "/none" })?
+        assert std.text.join(paths, " ") == "/p /r /h/.local/lib/python3.12/site-packages /usr/lib/python3/dist-packages"
+    }
+}
+
+test "a virtual environment without system packages gives only its own folder" {
+    provide { std.sys.MemFs } {
+        make_python("/v/bin")?
+        std.sys.Fs.make_dir_all("/v/lib/python3.12/site-packages")?
+        std.sys.write_text("/v/pyvenv.cfg", "include-system-site-packages = false\n")?
+        let paths = search_paths(Settings { venv: "/v" })?
+        assert std.text.join(paths, " ") == "/v/lib/python3.12/site-packages"
+    }
+    provide { std.sys.MemFs } {
+        make_python("/v/bin")?
+        std.sys.Fs.make_dir_all("/v/lib/python3.12/site-packages")?
+        std.sys.Fs.make_dir_all("/usr/lib/python3/dist-packages")?
+        std.sys.write_text("/v/pyvenv.cfg", "include-system-site-packages = true\n")?
+        let paths = search_paths(Settings { venv: "/v/" })?
+        assert std.text.join(paths, " ") == "/v/lib/python3.12/site-packages /usr/lib/python3/dist-packages"
+    }
+}
