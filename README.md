@@ -75,7 +75,13 @@ Acceptance test: `tests/compare.sh` runs the program and `python3 -m pip list` o
 sh tests/compare.sh
 ```
 
-It needs Debian or Ubuntu (Linux Mint works too), Python 3.11 or newer in `/usr/bin`, the package `python3-pip`, and the `blood` command. It exits with status 0 when every case is identical and prints `PASS: 91 cases identical` on the test computer. It does not run on macOS.
+It needs Debian or Ubuntu (Linux Mint works too), Python 3.11 or newer in `/usr/bin`, the package `python3-pip`, and the `blood` command. It exits with status 0 when every case is identical and prints `PASS: 91 cases identical, 0 skipped` on the test computer. It does not run on macOS.
+
+Speed test: `tests/speed.sh` builds the program, checks that both programs print the same, and measures both in turns, 20 runs per format. It needs bash 5 or newer.
+
+```sh
+sh tests/speed.sh
+```
 
 ## What it does not do
 

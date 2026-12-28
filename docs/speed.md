@@ -1,6 +1,6 @@
 # Speed
 
-Command: `sh tests/speed.sh` (run on the Linux laptop through the mirror, with the default 20 runs)
+Command: `sh tests/speed.sh` (on Linux Mint, with the default 20 runs)
 
 Date: 2026-12-28
 

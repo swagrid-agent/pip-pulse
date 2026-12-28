@@ -9,6 +9,17 @@ pub fn lower_byte(c: u8) -> u8 {
     c
 }
 
+pub fn starts_with_word(line: [u8], word: str) -> bool {
+    let prefix = std.bytes.of_str(word)
+    if line.len() < prefix.len() { return false }
+    let at: u64 = 0
+    while at < prefix.len() {
+        if line[at] != prefix[at] { return false }
+        at = at + 1
+    }
+    true
+}
+
 fn is_label_byte(c: u8) -> bool {
     c >= '!' && c <= '~' && c != ':'
 }

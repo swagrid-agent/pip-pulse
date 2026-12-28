@@ -10,17 +10,6 @@ fn is_skipped_pth_line(line: [u8]) -> bool {
     starts_with_word(line, "#") || starts_with_word(line, "import ") || starts_with_word(line, "import\t")
 }
 
-pub fn starts_with_word(line: [u8], word: str) -> bool {
-    let prefix = std.bytes.of_str(word)
-    if line.len() < prefix.len() { return false }
-    let at: u64 = 0
-    while at < prefix.len() {
-        if line[at] != prefix[at] { return false }
-        at = at + 1
-    }
-    true
-}
-
 fn pth_path(folder: str, line: str) -> str {
     if line.len() > 0 && std.bytes.of_str(line)[0] == '/' { return std.path.normalize(line) }
     std.path.normalize("$folder/$line")
@@ -142,9 +131,10 @@ fn last_part(path: str) -> str {
 
 fn is_python_name(name: str) -> bool {
     let data = std.bytes.of_str(name)
-    if !starts_with_word(data, "python3.") { return false }
-    let end = digits_end(data, 8)
-    end == data.len() && end > 8
+    let prefix = "python3."
+    if !starts_with_word(data, prefix) { return false }
+    let end = digits_end(data, prefix.len())
+    end == data.len() && end > prefix.len()
 }
 
 pub fn debian_folders(prefix: str, version: str) -> Vec<str> {
