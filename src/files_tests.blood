@@ -1,0 +1,33 @@
+namespace pip_pulse
+
+test "a file in memory is read with its bytes" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/d")?
+        std.sys.write_text("/d/f", "one")?
+        assert std.text.from_utf8_lossy(read_or_empty("/d/f")) == "one"
+        assert read_or_empty("/d/f").len() == 3
+    }
+}
+
+test "a missing file or a folder gives empty bytes" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/d")?
+        assert read_or_empty("/d/none").len() == 0
+        assert read_or_empty("/d").len() == 0
+    }
+}
+
+test "a file in memory exists and a missing one does not" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/d")?
+        std.sys.write_text("/d/f", "one")?
+        assert path_exists("/d/f")
+        assert !path_exists("/d/none")
+    }
+}
+
+test "an absolute path is folded to its short form" {
+    provide { std.sys.MemFs } {
+        assert absolute("/a/./b/../c/") == "/a/c"
+    }
+}

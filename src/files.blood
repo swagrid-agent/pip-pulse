@@ -1,0 +1,22 @@
+namespace pip_pulse
+
+pub fn read_or_empty(path: str) -> std.bytes.Bytes needs { std.sys.Fs } {
+    let data = std.bytes.Bytes.new()
+    try { std.sys.Fs.read_into(path, mut data)? } catch { std.sys.IoError { .. } => data.clear() }
+    data
+}
+
+pub fn path_exists(path: str) -> bool needs { std.sys.Fs } {
+    try { std.sys.Fs.exists(path)? } catch { std.sys.IoError { .. } => false }
+}
+
+fn starts_with_slash(path: str) -> bool {
+    let data = std.bytes.of_str(path)
+    data.len() > 0 && data[0] == '/'
+}
+
+pub fn absolute(path: str) -> str needs { std.sys.Fs } {
+    if starts_with_slash(path) { return std.path.normalize(path) }
+    let here = try { std.sys.Fs.resolve(".")? } catch { std.sys.IoError { .. } => "." }
+    std.path.normalize("$here/$path")
+}

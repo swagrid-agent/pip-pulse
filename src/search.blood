@@ -1,0 +1,81 @@
+namespace pip_pulse
+
+fn without_end_blanks(line: [u8]) -> u64 {
+    let end = line.len()
+    while end > 0 && is_blank(line[end - 1]) { end = end - 1 }
+    end
+}
+
+fn is_skipped_pth_line(line: [u8]) -> bool {
+    if line.len() == 0 || line[0] == '#' { return true }
+    if starts_with_word(line, "import ") || starts_with_word(line, "import\t") { return true }
+    false
+}
+
+fn starts_with_word(line: [u8], word: str) -> bool {
+    let prefix = std.bytes.of_str(word)
+    if line.len() < prefix.len() { return false }
+    let at: u64 = 0
+    while at < prefix.len() {
+        if line[at] != prefix[at] { return false }
+        at = at + 1
+    }
+    true
+}
+
+fn pth_path(folder: str, line: str) -> str {
+    if line.len() > 0 && std.bytes.of_str(line)[0] == '/' { return std.path.normalize(line) }
+    std.path.normalize("$folder/$line")
+}
+
+pub fn pth_paths(folder: str, text: str) -> Vec<str> {
+    let paths: Vec<str> = []
+    let data = std.bytes.of_str(text)
+    let at: u64 = 0
+    while at < data.len() {
+        let start = at
+        let end = std.bytes.next_line(data, mut at)
+        let line = data[start..end]
+        let trimmed = line[0..without_end_blanks(line)]
+        if is_skipped_pth_line(trimmed) { continue }
+        paths.push(pth_path(folder, std.text.from_utf8_lossy(trimmed)))
+    }
+    paths
+}
+
+fn without_blanks_lower(text: [u8]) -> str {
+    let out = std.bytes.Bytes.new()
+    for c in text {
+        if !is_blank(c) { out.push_byte(lower_byte(c)) }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+pub fn wants_system(config: str) -> bool {
+    let data = std.bytes.of_str(config)
+    let wanted = true
+    let at: u64 = 0
+    while at < data.len() {
+        let start = at
+        let end = std.bytes.next_line(data, mut at)
+        let line = data[start..end]
+        let mark = std.bytes.find_byte(line, 0, line.len(), '=')
+        if mark < line.len() && without_blanks_lower(line[0..mark]) == "include-system-site-packages" {
+            wanted = without_blanks_lower(line[mark + 1..line.len()]) == "true"
+        }
+    }
+    wanted
+}
+
+fn user_base(settings: Settings) -> str {
+    if settings.user_base != "" { return settings.user_base.clone() }
+    if settings.home == "" { return "" }
+    "${settings.home}/.local"
+}
+
+pub fn user_folder(settings: Settings, version: str) -> str {
+    if settings.no_user_site { return "" }
+    let base = user_base(settings)
+    if base == "" { return "" }
+    "$base/lib/$version/site-packages"
+}

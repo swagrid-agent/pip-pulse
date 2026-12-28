@@ -1,0 +1,43 @@
+namespace pip_pulse
+
+test "pth lines give the paths that the site folder names" {
+    let paths = pth_paths("/s", "# comment\n\nimport sys\n/x/y  \nbelow\n../z\r\n  \nimportant")
+    assert std.text.join(paths, " ") == "/x/y /s/below /z /s/important"
+}
+
+test "an import line with a tab after the word is skipped" {
+    assert std.text.join(pth_paths("/s", "import\tos\n/q\n"), " ") == "/q"
+}
+
+test "a pth text without paths gives no paths" {
+    assert pth_paths("/s", "").len() == 0
+}
+
+test "system packages are wanted when the key is missing or true" {
+    assert wants_system("home = /usr/bin\n")
+    assert wants_system("include-system-site-packages = TRUE\n")
+}
+
+test "system packages are not wanted when the key is false in any case" {
+    assert !wants_system("home = /usr/bin\nInclude-System-Site-Packages=false\n")
+}
+
+test "the last include key counts for system packages" {
+    assert wants_system("include-system-site-packages = false\ninclude-system-site-packages = true\n")
+}
+
+test "the user folder comes from home" {
+    assert user_folder(Settings { home: "/h" }, "python3.12") == "/h/.local/lib/python3.12/site-packages"
+}
+
+test "the user folder comes from the user base when it is set" {
+    assert user_folder(Settings { home: "/h", user_base: "/b" }, "python3.12") == "/b/lib/python3.12/site-packages"
+}
+
+test "no user site gives no user folder" {
+    assert user_folder(Settings { home: "/h", no_user_site: true }, "python3.12") == ""
+}
+
+test "no home and no user base give no user folder" {
+    assert user_folder(Settings {}, "python3.12") == ""
+}
