@@ -32,21 +32,11 @@ pub fn percent_decode(text: [u8]) -> str {
     std.text.from_utf8_lossy(out)
 }
 
-fn has_prefix(data: [u8], prefix: [u8]) -> bool {
-    if data.len() < prefix.len() { return false }
-    let at: u64 = 0
-    while at < prefix.len() {
-        if data[at] != prefix[at] { return false }
-        at = at + 1
-    }
-    true
-}
-
 pub fn editable_place(json: str) -> str {
     let direct = try { std.json.decode<DirectUrl>(json)? } catch { std.json.Bad { .. } => return "" }
     if !direct.dir_info.editable { return "" }
-    let prefix = std.bytes.of_str("file://")
+    let prefix = "file://"
     let data = std.bytes.of_str(direct.url)
-    if !has_prefix(data, prefix) { return "" }
+    if !starts_with_word(data, prefix) { return "" }
     percent_decode(data[prefix.len()..data.len()])
 }

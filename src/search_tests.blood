@@ -9,6 +9,10 @@ test "an import line with a tab after the word is skipped" {
     assert std.text.join(pth_paths("/s", "import\tos\n/q\n"), " ") == "/q"
 }
 
+test "an import line with nothing after the blank is skipped" {
+    assert std.text.join(pth_paths("/s", "import \nimport\t\n/q\n"), " ") == "/q"
+}
+
 test "a pth text without paths gives no paths" {
     assert pth_paths("/s", "").len() == 0
 }
@@ -20,6 +24,12 @@ test "system packages are wanted when the key is missing or true" {
 
 test "system packages are not wanted when the key is false in any case" {
     assert !wants_system("home = /usr/bin\nInclude-System-Site-Packages=false\n")
+}
+
+test "blanks inside the include key or its value are not dropped" {
+    assert wants_system("include-system- site-packages = false\n")
+    assert !wants_system("include-system-site-packages = tr ue\n")
+    assert wants_system("\t include-system-site-packages\t=\t true \t\n")
 }
 
 test "the last include key counts for system packages" {
@@ -94,20 +104,27 @@ test "the search path has the python path, then the user and system folders" {
     }
 }
 
-test "a virtual environment without system packages gives only its own folder" {
+test "a virtual environment gives its own folder, and the system folders only when wanted" {
     provide { std.sys.MemFs } {
+        make_python("/usr/bin")?
         make_python("/v/bin")?
+        std.sys.Fs.make_dir_all("/usr/lib/python3/dist-packages")?
+        std.sys.Fs.make_dir_all("/h/.local/lib/python3.12/site-packages")?
         std.sys.Fs.make_dir_all("/v/lib/python3.12/site-packages")?
         std.sys.write_text("/v/pyvenv.cfg", "include-system-site-packages = false\n")?
-        let paths = search_paths(Settings { venv: "/v" })?
-        assert std.text.join(paths, " ") == "/v/lib/python3.12/site-packages"
-    }
-    provide { std.sys.MemFs } {
-        make_python("/v/bin")?
-        std.sys.Fs.make_dir_all("/v/lib/python3.12/site-packages")?
-        std.sys.Fs.make_dir_all("/usr/lib/python3/dist-packages")?
+        let own = search_paths(Settings { venv: "/v" })?
+        assert std.text.join(own, " ") == "/v/lib/python3.12/site-packages"
         std.sys.write_text("/v/pyvenv.cfg", "include-system-site-packages = true\n")?
-        let paths = search_paths(Settings { venv: "/v/" })?
-        assert std.text.join(paths, " ") == "/v/lib/python3.12/site-packages /usr/lib/python3/dist-packages"
+        let both = search_paths(Settings { venv: "/v/" })?
+        assert std.text.join(both, " ") == "/v/lib/python3.12/site-packages /usr/lib/python3/dist-packages"
+    }
+}
+
+test "the user folder is absolute, so it is not listed twice" {
+    provide { std.sys.MemFs } {
+        make_python("/usr/bin")?
+        std.sys.Fs.make_dir_all("/h/.local/lib/python3.12/site-packages")?
+        let paths = search_paths(Settings { python_path: "/h/.local/lib/python3.12/site-packages", home: "/h/" })?
+        assert std.text.join(paths, " ") == "/h/.local/lib/python3.12/site-packages"
     }
 }
