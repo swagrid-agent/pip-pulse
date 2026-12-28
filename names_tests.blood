@@ -1,0 +1,51 @@
+namespace pip_pulse
+
+test "lower folds only the capitals A to Z" {
+    assert lower("AbZ-9_") == "abz-9_"
+}
+
+test "separators are dash, underscore and dot" {
+    assert is_separator('-')
+    assert is_separator('_')
+    assert is_separator('.')
+    assert !is_separator('a')
+}
+
+test "word bytes are small letters and digits" {
+    assert is_word_byte('a')
+    assert is_word_byte('z')
+    assert is_word_byte('0')
+    assert is_word_byte('9')
+    assert !is_word_byte('A')
+    assert !is_word_byte('-')
+}
+
+test "canonical folds runs of separators into one dash" {
+    assert canonical("A__b.-c") == "a-b-c"
+    assert canonical("Zed.Q") == "zed-q"
+    assert canonical("~umpy") == "~umpy"
+    assert canonical("") == ""
+}
+
+test "a valid name has small letters, digits and inner dashes" {
+    assert is_valid_name("a-b")
+    assert is_valid_name("7")
+    assert !is_valid_name("~umpy")
+    assert !is_valid_name("-a")
+    assert !is_valid_name("a-")
+    assert !is_valid_name("")
+}
+
+test "info names end with dist-info or egg-info in any case" {
+    assert is_info_name("a-1.dist-info")
+    assert is_info_name("a-1.DIST-INFO")
+    assert is_info_name("a.egg-info")
+    assert !is_info_name("a.info")
+    assert !is_info_name("a.egg")
+}
+
+test "a stem is the text before the first dash" {
+    assert info_stem("folder_name-1.0-py3.12.egg-info") == "folder_name"
+    assert info_stem("noversion.dist-info") == "noversion"
+    assert info_stem("UPPER-1.DIST-INFO") == ""
+}

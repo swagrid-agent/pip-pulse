@@ -1,0 +1,64 @@
+namespace pip_pulse
+
+pub fn lower(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for c in std.bytes.of_str(text) {
+        out.push_byte(lower_byte(c))
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+pub fn is_separator(c: u8) -> bool {
+    c == '-' || c == '_' || c == '.'
+}
+
+pub fn is_word_byte(c: u8) -> bool {
+    (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+}
+
+pub fn canonical(name: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let in_run = false
+    for c in std.bytes.of_str(name) {
+        if is_separator(c) {
+            if !in_run { out.push_byte('-') }
+            in_run = true
+        } else {
+            out.push_byte(lower_byte(c))
+            in_run = false
+        }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+pub fn is_valid_name(name: [u8]) -> bool {
+    if name.len() == 0 { return false }
+    if name[0] == '-' || name[name.len() - 1] == '-' { return false }
+    let at: u64 = 0
+    while at < name.len() {
+        if !is_word_byte(name[at]) && name[at] != '-' { return false }
+        at = at + 1
+    }
+    true
+}
+
+fn has_small_ending(name: str) -> bool {
+    name.ends_with(".dist-info") || name.ends_with(".egg-info")
+}
+
+pub fn is_info_name(name: str) -> bool {
+    has_small_ending(lower(name))
+}
+
+fn ending_length(name: str) -> u64 {
+    if name.ends_with(".dist-info") { return ".dist-info".len() }
+    ".egg-info".len()
+}
+
+pub fn info_stem(name: str) -> str {
+    if !has_small_ending(name) { return "" }
+    let data = std.bytes.of_str(name)
+    let body_end = data.len() - ending_length(name)
+    let dash = std.bytes.find_byte(data, 0, body_end, '-')
+    std.text.from_utf8_lossy(data[0..dash])
+}
