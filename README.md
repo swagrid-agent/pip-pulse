@@ -1,6 +1,6 @@
 # pip-pulse
 
-pip-pulse prints the installed Python packages. It replaces `python3 -m pip list` (the same as `pip3 list`) with the same output, and it is written in the Blood language.
+pip-pulse lists the installed Python packages on Linux. It is a fast drop-in replacement for `pip list` (`python3 -m pip list`, the same as `pip3 list`) in the columns, freeze and json formats: the same output, more than 100 times faster. It is written in the Blood language.
 
 The original needs about 450 to 630 ms per call, because it starts Python and pip. pip-pulse reads the package metadata itself and never starts Python, pip or any other program. See the speed numbers below.
 
